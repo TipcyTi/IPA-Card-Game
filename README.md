@@ -58,6 +58,7 @@ Sources/KeyboardExt  UIInputViewController、UILexicon 封装
 ## 已知限制
 
 - 英文 QWERTY 键盘（含数字/符号层与数字键盘），不含拼音、九宫格等中文输入法。
+- 仅 iPhone（`TARGETED_DEVICE_FAMILY = 1`），iPad 上以兼容模式运行。
 - 若签名工具不注入 `group.com.tipcyti.ipakeyboard`，App 与键盘各自保存设置（App 会明确提示）。
 - 候选栏完全由 `UILexicon` 驱动：设备上没有联系人姓名或文本替换条目时，候选栏为空属正常。
 - 扩展需要「允许完全访问」才能从相册/剪贴板取图；不开启时键盘仍可正常打字（原生外观）。
