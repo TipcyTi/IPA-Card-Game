@@ -4,6 +4,7 @@
 - `preview-light.png` / `preview-dark.png`：浅色、深色原生外观（模拟器实拍）。
 - `preview-image.png` / `preview-image-dark.png`：自定义照片背景 + 高斯模糊。
 - `preview-candidates.png`：UILexicon 候选栏（演示词条）。
+- `preview-chinese.png`：中文拼音键盘（拼音 + 候选）。
 - `preview-panel.png`：键盘内设置面板（极简黑白灰，含实时模糊预览）。
 - `settings.png`：App 设置页（极简黑白灰）。
 
