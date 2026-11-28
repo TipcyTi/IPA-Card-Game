@@ -37,6 +37,9 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     private var returnKeyTitle = "return"
     private var showsGlobeKey = true
     private var isCompactHeight = false
+    private(set) var language: KeyboardLanguage = .english
+    private var composing = ""
+    private var pinyinCandidates: [String] = []
 
     private var rows: [KeyboardRow] = []
     private var keyViews: [KeyboardKeyView] = []
@@ -65,7 +68,11 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
 
         candidateBar.onSelect = { [weak self] candidate in
             guard let self else { return }
-            self.delegate?.keyboardView(self, didSelectCandidate: candidate)
+            if self.language == .chinese, !self.composing.isEmpty {
+                self.commitComposing(candidate)
+            } else {
+                self.delegate?.keyboardView(self, didSelectCandidate: candidate)
+            }
         }
     }
 
@@ -94,6 +101,30 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
         }
     }
 
+    func configure(language: KeyboardLanguage) {
+        guard self.language != language else { return }
+        self.language = language
+        clearComposition()
+        pinyinCandidates = []
+        autoShift = false
+        manualShift = .off
+        suppressAutoShift = false
+        rebuildKeys()
+        setNeedsLayout()
+    }
+
+    /// Clears any in-flight pinyin composition (called when the keyboard appears).
+    func resetComposition() {
+        clearComposition()
+    }
+
+    /// Preview helper: seeds a composition so screenshots can show the bar.
+    func previewComposition(_ text: String) {
+        guard language == .chinese else { return }
+        composing = text
+        updatePinyinCandidates()
+    }
+
     func apply(theme: KeyboardTheme) {
         self.theme = theme
         candidateBar.apply(theme: theme, metrics: currentMetrics)
@@ -107,7 +138,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     /// document proxy, rebuilding the key grid only when something changed.
     func refreshState() {
         guard let delegate else { return }
-        let newAutoShift = delegate.keyboardViewNeedsCapitalization(self)
+        let newAutoShift = language == .chinese ? false : delegate.keyboardViewNeedsCapitalization(self)
         let newReturnTitle = delegate.keyboardViewReturnKeyTitle(self)
         let newGlobe = delegate.keyboardViewNeedsGlobeKey(self)
         guard newAutoShift != autoShift || newReturnTitle != returnKeyTitle || newGlobe != showsGlobeKey || !hasBuiltKeys else {
@@ -121,6 +152,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     }
 
     func setCandidates(_ items: [String]) {
+        guard language == .english else { return }
         candidateBar.apply(theme: theme, metrics: currentMetrics)
         candidateBar.setCandidates(items)
     }
@@ -173,7 +205,8 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
             isCapsLock: isCapsLock,
             returnKeyTitle: returnKeyTitle,
             showsGlobeKey: showsGlobeKey,
-            keyboardType: keyboardType
+            keyboardType: keyboardType,
+            language: language
         )
         rows = spec.rows
 
@@ -229,21 +262,33 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     private func perform(_ spec: KeySpec) {
         switch spec.action {
         case .character(let text):
-            let wasShifted = manualShift != .off
-            if manualShift == .oneShot {
-                manualShift = .off
+            if language == .chinese,
+               text.count == 1,
+               let character = text.first,
+               character.isLetter,
+               character.isASCII {
+                if isShifted {
+                    commitComposing()
+                    insertCharacter(text)
+                } else {
+                    appendComposing(text.lowercased())
+                }
+                return
             }
-            suppressAutoShift = false
-            if wasShifted {
-                rebuildKeys()
-            }
-            delegate?.keyboardView(self, insertText: text)
+            insertCharacter(text)
         case .space:
-            delegate?.keyboardViewDidTapSpace(self)
+            if language == .chinese, !composing.isEmpty {
+                commitComposing()
+            } else {
+                delegate?.keyboardViewDidTapSpace(self)
+            }
         case .newline:
+            if language == .chinese, !composing.isEmpty {
+                commitComposing()
+            }
             delegate?.keyboardViewDidTapReturn(self)
         case .delete:
-            delegate?.keyboardViewDeleteBackward(self)
+            handleDelete()
         case .shift:
             toggleShift()
         case .globe:
@@ -257,6 +302,58 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
         case .none:
             break
         }
+    }
+
+    private func insertCharacter(_ text: String) {
+        let wasShifted = manualShift != .off
+        if manualShift == .oneShot {
+            manualShift = .off
+        }
+        suppressAutoShift = false
+        if wasShifted {
+            rebuildKeys()
+        }
+        delegate?.keyboardView(self, insertText: text)
+    }
+
+    private func appendComposing(_ text: String) {
+        composing += text
+        updatePinyinCandidates()
+    }
+
+    private func updatePinyinCandidates() {
+        if composing.isEmpty {
+            pinyinCandidates = []
+            candidateBar.apply(theme: theme, metrics: currentMetrics)
+            candidateBar.setCandidates([], composing: nil)
+            return
+        }
+        pinyinCandidates = PinyinEngine.shared.candidates(for: composing, limit: 3)
+        candidateBar.apply(theme: theme, metrics: currentMetrics)
+        candidateBar.setCandidates(pinyinCandidates, composing: composing)
+    }
+
+    private func commitComposing(_ text: String? = nil) {
+        let output = text ?? pinyinCandidates.first ?? composing
+        clearComposition()
+        guard !output.isEmpty else { return }
+        delegate?.keyboardView(self, insertText: output)
+    }
+
+    private func clearComposition() {
+        composing = ""
+        pinyinCandidates = []
+        candidateBar.apply(theme: theme, metrics: currentMetrics)
+        candidateBar.setCandidates([], composing: nil)
+    }
+
+    private func handleDelete() {
+        if language == .chinese, !composing.isEmpty {
+            composing.removeLast()
+            updatePinyinCandidates()
+            return
+        }
+        delegate?.keyboardViewDeleteBackward(self)
     }
 
     private func toggleShift() {
@@ -294,7 +391,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
         playFeedback()
         guard let spec = keyView.keySpec else { return }
         if case .delete = spec.action {
-            delegate?.keyboardViewDeleteBackward(self)
+            handleDelete()
             startDeleteTimer()
             return
         }
@@ -369,7 +466,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
         let timer = Timer(timeInterval: 0.085, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.deleteTickCount += 1
-            self.delegate?.keyboardViewDeleteBackward(self)
+            self.handleDelete()
             if self.deleteTickCount % 6 == 0 {
                 self.playFeedback()
             }

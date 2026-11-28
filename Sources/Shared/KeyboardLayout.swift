@@ -73,7 +73,8 @@ enum KeyboardLayoutFactory {
         isCapsLock: Bool,
         returnKeyTitle: String,
         showsGlobeKey: Bool,
-        keyboardType: UIKeyboardType
+        keyboardType: UIKeyboardType,
+        language: KeyboardLanguage = .english
     ) -> KeyboardLayoutSpec {
         switch keyboardType {
         case .numberPad, .asciiCapableNumberPad:
@@ -100,7 +101,8 @@ enum KeyboardLayoutFactory {
                 layerKeyTitle: "#+=",
                 layerAction: .showSymbols,
                 returnKeyTitle: returnKeyTitle,
-                showsGlobeKey: showsGlobeKey
+                showsGlobeKey: showsGlobeKey,
+                language: language
             )
         case .symbols:
             return punctuationSpec(
@@ -108,7 +110,8 @@ enum KeyboardLayoutFactory {
                 layerKeyTitle: "123",
                 layerAction: .showNumbers,
                 returnKeyTitle: returnKeyTitle,
-                showsGlobeKey: showsGlobeKey
+                showsGlobeKey: showsGlobeKey,
+                language: language
             )
         }
     }
@@ -165,7 +168,8 @@ enum KeyboardLayoutFactory {
         layerKeyTitle: String,
         layerAction: KeyAction,
         returnKeyTitle: String,
-        showsGlobeKey: Bool
+        showsGlobeKey: Bool,
+        language: KeyboardLanguage
     ) -> KeyboardLayoutSpec {
         let firstRow: [String]
         let secondRow: [String]
@@ -180,7 +184,7 @@ enum KeyboardLayoutFactory {
         var thirdRowKeys: [KeySpec] = [
             KeySpec(action: layerAction, label: .text(layerKeyTitle), role: .special)
         ]
-        thirdRowKeys.append(contentsOf: [".", ",", "?", "!", "'"].map { characterKey($0) })
+        thirdRowKeys.append(contentsOf: [".", ",", "?", "!", "'"].map { punctuationKey($0, language: language) })
         thirdRowKeys.append(deleteKey())
 
         let bottom = bottomRow(
@@ -202,6 +206,12 @@ enum KeyboardLayoutFactory {
 
     private static func characterKey(_ text: String) -> KeySpec {
         KeySpec(action: .character(text), label: .text(text), role: .character)
+    }
+
+    private static func punctuationKey(_ text: String, language: KeyboardLanguage) -> KeySpec {
+        guard language == .chinese else { return characterKey(text) }
+        let mapping = [",": "，", ".": "。", "?": "？", "!": "！", "'": "、"]
+        return characterKey(mapping[text] ?? text)
     }
 
     // MARK: - Numeric pads

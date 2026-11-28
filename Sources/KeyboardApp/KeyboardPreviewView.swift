@@ -25,15 +25,27 @@ final class KeyboardPreviewContainer: UIView, KeyboardViewDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func apply(photo: UIImage?, blurRadius: Double, theme: KeyboardTheme, mockCandidates: [String]) {
+    func apply(
+        photo: UIImage?,
+        blurRadius: Double,
+        theme: KeyboardTheme,
+        mockCandidates: [String],
+        language: KeyboardLanguage,
+        composingText: String
+    ) {
         backgroundView.apply(
             photo: photo,
             blurRadius: photo == nil ? 0 : blurRadius,
             theme: theme
         )
+        keyboardView.configure(language: language)
         keyboardView.apply(theme: theme)
-        keyboardView.setCandidates(mockCandidates)
-        keyboardView.refreshState()
+        if language == .chinese {
+            keyboardView.previewComposition(composingText)
+        } else {
+            keyboardView.setCandidates(mockCandidates)
+            keyboardView.refreshState()
+        }
         setNeedsLayout()
     }
 
@@ -95,6 +107,8 @@ struct KeyboardPreviewView: UIViewRepresentable {
     var blurRadius: Double
     var colorScheme: ColorScheme
     var mockCandidates: [String] = []
+    var language: KeyboardLanguage = .english
+    var composingText: String = ""
     var onTextChanged: ((String) -> Void)? = nil
 
     func makeUIView(context: Context) -> KeyboardPreviewContainer {
@@ -107,6 +121,13 @@ struct KeyboardPreviewView: UIViewRepresentable {
         uiView.onTextChanged = onTextChanged
         let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
         let theme = KeyboardTheme.theme(for: traits, customBackground: photo != nil)
-        uiView.apply(photo: photo, blurRadius: blurRadius, theme: theme, mockCandidates: mockCandidates)
+        uiView.apply(
+            photo: photo,
+            blurRadius: blurRadius,
+            theme: theme,
+            mockCandidates: mockCandidates,
+            language: language,
+            composingText: composingText
+        )
     }
 }

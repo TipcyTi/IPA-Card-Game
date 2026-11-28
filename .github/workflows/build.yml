@@ -48,6 +48,7 @@ jobs:
           echo "--- appex ---"
           ls -la "$APP/PlugIns"
           test -f "$APP/PlugIns/IPAKeyboardExt.appex/IPAKeyboardExt"
+          test -f "$APP/PlugIns/IPAKeyboardPinyin.appex/IPAKeyboardPinyin"
           plutil -p "$APP/PlugIns/IPAKeyboardExt.appex/Info.plist"
           mkdir -p Payload
           cp -R "$APP" Payload/
@@ -158,6 +159,11 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot preview-image-candidates.png
           xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
 
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native -chineseKeyboard
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-chinese.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
           xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewPanel
           sleep 3
           xcrun simctl io "$DEVICE" screenshot preview-panel.png
@@ -181,6 +187,7 @@ jobs:
             preview-candidates.png
             preview-image-candidates.png
             preview-panel.png
+            preview-chinese.png
             settings.png
             sim-build.log
           if-no-files-found: ignore

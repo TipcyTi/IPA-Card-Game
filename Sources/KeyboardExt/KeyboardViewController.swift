@@ -1,7 +1,9 @@
 import PhotosUI
 import UIKit
 
-final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedback {
+class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedback {
+    /// Overridden by the pinyin extension.
+    var keyboardLanguage: KeyboardLanguage { .english }
     private let store = KeyboardSettingsStore()
     private var settings = KeyboardSettings.defaultValue
     private var currentPhoto: UIImage?
@@ -60,6 +62,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         isKeyboardAttached = true
+        keyboardView.resetComposition()
         reloadSettings()
         refreshKeyboard()
         loadLexiconIfNeeded()
@@ -68,6 +71,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if isKeyboardAttached {
+            keyboardView.configure(language: keyboardLanguage)
             keyboardView.configure(
                 keyboardType: textDocumentProxy.keyboardType ?? .default,
                 isCompactHeight: traitCollection.verticalSizeClass == .compact
@@ -86,6 +90,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             updateTheme()
         }
         if previousTraitCollection?.verticalSizeClass != traitCollection.verticalSizeClass {
+            keyboardView.configure(language: keyboardLanguage)
             keyboardView.configure(
                 keyboardType: textDocumentProxy.keyboardType ?? .default,
                 isCompactHeight: traitCollection.verticalSizeClass == .compact
@@ -97,6 +102,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         isKeyboardAttached = true
+        keyboardView.configure(language: keyboardLanguage)
         keyboardView.configure(
             keyboardType: textDocumentProxy.keyboardType ?? .default,
             isCompactHeight: traitCollection.verticalSizeClass == .compact
@@ -144,6 +150,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func refreshKeyboard() {
+        keyboardView.configure(language: keyboardLanguage)
         keyboardView.configure(
             keyboardType: textDocumentProxy.keyboardType ?? .default,
             isCompactHeight: traitCollection.verticalSizeClass == .compact
@@ -160,6 +167,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func updateCandidates() {
+        guard keyboardLanguage == .english else { return }
         let context = textDocumentProxy.documentContextBeforeInput ?? ""
         let token = LexiconStore.token(in: context)
         if token.isEmpty {
@@ -308,6 +316,7 @@ extension KeyboardViewController: KeyboardViewDelegate {
     }
 
     func keyboardViewNeedsCapitalization(_ keyboardView: KeyboardView) -> Bool {
+        guard keyboardLanguage == .english else { return false }
         switch textDocumentProxy.autocapitalizationType {
         case .none:
             return false

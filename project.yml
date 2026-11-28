@@ -32,6 +32,8 @@ targets:
     dependencies:
       - target: IPAKeyboardExt
         embed: true
+      - target: IPAKeyboardPinyin
+        embed: true
 
   IPAKeyboardExt:
     type: app-extension
@@ -44,6 +46,22 @@ targets:
         INFOPLIST_FILE: Sources/KeyboardExt/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.tipcyti.ipakeyboard.keyboard
         PRODUCT_NAME: IPAKeyboardExt
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+
+  IPAKeyboardPinyin:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/KeyboardExt
+      - path: Sources/Shared
+    settings:
+      base:
+        INFOPLIST_FILE: Sources/KeyboardExt/PinyinInfo.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.tipcyti.ipakeyboard.pinyin
+        PRODUCT_NAME: IPAKeyboardPinyin
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"

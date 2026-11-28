@@ -46,6 +46,8 @@ struct PreviewScene: View {
                     blurRadius: photo == nil ? 0 : 22,
                     colorScheme: scheme,
                     mockCandidates: mockCandidates,
+                    language: options.showsChineseKeyboard ? .chinese : .english,
+                    composingText: options.showsChineseKeyboard ? "ni" : "",
                     onTextChanged: { text = $0 }
                 )
                 .frame(height: 294)
