@@ -40,6 +40,9 @@ struct KeySpec: Equatable {
     var role: KeyRole
     var allowsLongPress: Bool = false
     var showsCapsLockBar: Bool = false
+    /// Active special keys (shift at a sentence start, caps lock) use the
+    /// regular key colour, like the native keyboard.
+    var isActive: Bool = false
 }
 
 enum KeyboardRowKind: Equatable {
@@ -126,7 +129,8 @@ enum KeyboardLayoutFactory {
                 action: .shift,
                 label: .symbol(isShifted ? "shift.fill" : "shift"),
                 role: .special,
-                showsCapsLockBar: isCapsLock
+                showsCapsLockBar: isCapsLock,
+                isActive: isShifted
             )
         ]
         thirdRowKeys.append(contentsOf: "zxcvbnm".map { letterKey($0, shifted: isShifted) })

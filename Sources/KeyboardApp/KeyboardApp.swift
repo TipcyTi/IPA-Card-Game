@@ -48,7 +48,6 @@ struct LaunchOptions {
     }
 }
 
-@MainActor
 final class SettingsModel: ObservableObject {
     private let store: KeyboardSettingsStore
 

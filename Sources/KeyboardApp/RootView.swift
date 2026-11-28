@@ -26,7 +26,7 @@ struct RootView: View {
                 .padding(.top, 6)
                 .padding(.bottom, 40)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("键盘")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: photoItem) { _, newItem in
@@ -123,7 +123,7 @@ struct RootView: View {
                     .focused($demoFocused)
             }
             .padding(6)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 
@@ -314,7 +314,7 @@ private struct SettingsCard<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            Color(.secondarySystemGroupedBackground),
+            Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
     }

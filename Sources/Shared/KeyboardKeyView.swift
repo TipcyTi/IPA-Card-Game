@@ -71,7 +71,7 @@ final class KeyboardKeyView: UIView {
 
     private func applyAppearance() {
         guard let spec = keySpec else { return }
-        backgroundColor = isPressed ? pressedFill(for: spec.role) : fill(for: spec.role)
+        backgroundColor = isPressed ? pressedFill(for: spec) : fill(for: spec)
 
         switch spec.label {
         case .text(let text):
@@ -79,7 +79,7 @@ final class KeyboardKeyView: UIView {
             iconView.isHidden = true
             titleLabel.text = text
             titleLabel.font = font(for: spec.role)
-            titleLabel.textColor = textColor(for: spec.role)
+            titleLabel.textColor = textColor(for: spec)
         case .symbol(let name):
             titleLabel.isHidden = true
             iconView.isHidden = false
@@ -88,14 +88,14 @@ final class KeyboardKeyView: UIView {
                 weight: .regular
             )
             iconView.image = UIImage(systemName: name, withConfiguration: configuration)
-            iconView.tintColor = textColor(for: spec.role)
+            iconView.tintColor = textColor(for: spec)
         case .none:
             titleLabel.isHidden = true
             iconView.isHidden = true
         }
 
         capsBar.isHidden = !spec.showsCapsLockBar
-        capsBar.backgroundColor = textColor(for: spec.role)
+        capsBar.backgroundColor = textColor(for: spec)
 
         layer.shadowColor = theme.keyShadowColor.cgColor
         layer.shadowOpacity = theme.keyShadowOpacity
@@ -103,30 +103,30 @@ final class KeyboardKeyView: UIView {
         layer.shadowOffset = CGSize(width: 0, height: 1)
     }
 
-    private func fill(for role: KeyRole) -> UIColor {
-        switch role {
+    private func fill(for spec: KeySpec) -> UIColor {
+        switch spec.role {
         case .letter, .character, .space:
             return theme.keyFill
         case .special, .returnKey:
-            return theme.specialKeyFill
+            return spec.isActive ? theme.keyFill : theme.specialKeyFill
         }
     }
 
-    private func pressedFill(for role: KeyRole) -> UIColor {
-        switch role {
+    private func pressedFill(for spec: KeySpec) -> UIColor {
+        switch spec.role {
         case .letter, .character, .space:
             return theme.keyPressedFill
         case .special, .returnKey:
-            return theme.specialKeyPressedFill
+            return spec.isActive ? theme.keyPressedFill : theme.specialKeyPressedFill
         }
     }
 
-    private func textColor(for role: KeyRole) -> UIColor {
-        switch role {
+    private func textColor(for spec: KeySpec) -> UIColor {
+        switch spec.role {
         case .letter, .character, .space:
             return theme.keyTextColor
         case .special, .returnKey:
-            return theme.specialKeyTextColor
+            return spec.isActive ? theme.keyTextColor : theme.specialKeyTextColor
         }
     }
 

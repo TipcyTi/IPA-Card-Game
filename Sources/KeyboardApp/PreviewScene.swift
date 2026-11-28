@@ -38,7 +38,7 @@ struct PreviewScene: View {
             )
             .frame(height: 294)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color(uiColor: .systemGroupedBackground))
         .preferredColorScheme(scheme)
         .ignoresSafeArea(edges: .bottom)
     }
@@ -74,7 +74,7 @@ struct PreviewScene: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .background(
-                    Color(.secondarySystemBackground),
+                    Color(uiColor: .secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                 )
             Spacer(minLength: 40)
@@ -95,7 +95,7 @@ struct PreviewScene: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(
-                Color(.secondarySystemBackground),
+                Color(uiColor: .secondarySystemBackground),
                 in: RoundedRectangle(cornerRadius: 18, style: .continuous)
             )
             .overlay(

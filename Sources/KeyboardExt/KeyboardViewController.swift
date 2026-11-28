@@ -67,7 +67,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         keyboardView.configure(
-            keyboardType: textDocumentProxy.keyboardType,
+            keyboardType: textDocumentProxy.keyboardType ?? .default,
             isCompactHeight: traitCollection.verticalSizeClass == .compact
         )
         updateKeyboardHeightIfNeeded()
@@ -84,7 +84,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         }
         if previousTraitCollection?.verticalSizeClass != traitCollection.verticalSizeClass {
             keyboardView.configure(
-                keyboardType: textDocumentProxy.keyboardType,
+                keyboardType: textDocumentProxy.keyboardType ?? .default,
                 isCompactHeight: traitCollection.verticalSizeClass == .compact
             )
             view.setNeedsLayout()
@@ -94,7 +94,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         keyboardView.configure(
-            keyboardType: textDocumentProxy.keyboardType,
+            keyboardType: textDocumentProxy.keyboardType ?? .default,
             isCompactHeight: traitCollection.verticalSizeClass == .compact
         )
         keyboardView.refreshState()
@@ -140,7 +140,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     private func refreshKeyboard() {
         keyboardView.configure(
-            keyboardType: textDocumentProxy.keyboardType,
+            keyboardType: textDocumentProxy.keyboardType ?? .default,
             isCompactHeight: traitCollection.verticalSizeClass == .compact
         )
         keyboardView.refreshState()

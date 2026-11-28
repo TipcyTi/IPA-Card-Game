@@ -19,7 +19,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     weak var delegate: KeyboardViewDelegate?
 
     private(set) var keyboardType: UIKeyboardType = .default
-    private(set) var layer: KeyboardLayer = .letters
+    private(set) var activeLayer: KeyboardLayer = .letters
     private(set) var theme: KeyboardTheme = .nativeLight()
 
     var hapticsEnabled = false
@@ -78,7 +78,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
         var needsRebuild = false
         if self.keyboardType != keyboardType {
             self.keyboardType = keyboardType
-            layer = .letters
+            activeLayer = .letters
             manualShift = .off
             suppressAutoShift = false
             needsRebuild = true
@@ -166,7 +166,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
 
     private func rebuildKeys() {
         let spec = KeyboardLayoutFactory.spec(
-            layer: layer,
+            layer: activeLayer,
             isShifted: isShifted,
             isCapsLock: isCapsLock,
             returnKeyTitle: returnKeyTitle,
@@ -277,7 +277,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     }
 
     private func setLayer(_ newLayer: KeyboardLayer) {
-        layer = newLayer
+        activeLayer = newLayer
         manualShift = .off
         suppressAutoShift = newLayer != .letters
         rebuildKeys()
