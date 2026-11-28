@@ -153,6 +153,16 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot preview-candidates.png
           xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
 
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance image -mockCandidates
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-image-candidates.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewPanel
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-panel.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
           xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard
           sleep 3
           xcrun simctl io "$DEVICE" screenshot settings.png
@@ -169,6 +179,8 @@ jobs:
             preview-image.png
             preview-image-dark.png
             preview-candidates.png
+            preview-image-candidates.png
+            preview-panel.png
             settings.png
             sim-build.log
           if-no-files-found: ignore

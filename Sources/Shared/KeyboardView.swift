@@ -40,6 +40,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
 
     private var rows: [KeyboardRow] = []
     private var keyViews: [KeyboardKeyView] = []
+    private var hasBuiltKeys = false
 
     private let candidateBar = CandidateBarView()
     private let keysContainer = UIView()
@@ -87,7 +88,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
             self.isCompactHeight = isCompactHeight
             needsRebuild = true
         }
-        if needsRebuild {
+        if needsRebuild || !hasBuiltKeys {
             rebuildKeys()
             setNeedsLayout()
         }
@@ -109,7 +110,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
         let newAutoShift = delegate.keyboardViewNeedsCapitalization(self)
         let newReturnTitle = delegate.keyboardViewReturnKeyTitle(self)
         let newGlobe = delegate.keyboardViewNeedsGlobeKey(self)
-        guard newAutoShift != autoShift || newReturnTitle != returnKeyTitle || newGlobe != showsGlobeKey else {
+        guard newAutoShift != autoShift || newReturnTitle != returnKeyTitle || newGlobe != showsGlobeKey || !hasBuiltKeys else {
             return
         }
         autoShift = newAutoShift
@@ -165,6 +166,7 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     // MARK: - Key grid
 
     private func rebuildKeys() {
+        hasBuiltKeys = true
         let spec = KeyboardLayoutFactory.spec(
             layer: activeLayer,
             isShifted: isShifted,
@@ -311,8 +313,12 @@ final class KeyboardView: UIView, KeyboardKeyViewDelegate {
     func keyViewDidLongPress(_ keyView: KeyboardKeyView) {
         popup.hide()
         guard let spec = keyView.keySpec else { return }
-        if case .globe = spec.action {
+        switch spec.action {
+        case .globe, .space:
+            // Space only reports long presses when the globe key is hidden.
             delegate?.keyboardViewDidLongPressGlobe(self)
+        default:
+            break
         }
     }
 

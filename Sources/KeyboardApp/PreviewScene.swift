@@ -39,14 +39,19 @@ struct PreviewScene: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 8)
                 .padding(.bottom, 8)
-            KeyboardPreviewView(
-                photo: photo,
-                blurRadius: photo == nil ? 0 : 22,
-                colorScheme: scheme,
-                mockCandidates: mockCandidates,
-                onTextChanged: { text = $0 }
-            )
-            .frame(height: 294)
+            if options.showsSettingsPanel {
+                SettingsPanelPreview(colorScheme: scheme)
+                    .frame(height: 294)
+            } else {
+                KeyboardPreviewView(
+                    photo: photo,
+                    blurRadius: photo == nil ? 0 : 22,
+                    colorScheme: scheme,
+                    mockCandidates: mockCandidates,
+                    onTextChanged: { text = $0 }
+                )
+                .frame(height: 294)
+            }
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .preferredColorScheme(scheme)

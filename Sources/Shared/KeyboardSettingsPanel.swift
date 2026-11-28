@@ -220,7 +220,7 @@ final class KeyboardSettingsPanel: UIView {
         if !isShared {
             lines.append("App 与键盘未共享存储，请以键盘内的设置为准。")
         }
-        lines.append("改动立即生效；长按 🌐 可再次打开此面板。")
+        lines.append("改动立即生效；长按 🌐 可再次打开（无地球键时按住空格）。")
         hintLabel.text = lines.joined(separator: "\n")
     }
 }

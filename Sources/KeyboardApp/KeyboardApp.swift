@@ -8,7 +8,7 @@ struct IPAKeyboardApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if launchOptions.showsKeyboardPreview {
+            if launchOptions.showsKeyboardPreview || launchOptions.showsSettingsPanel {
                 PreviewScene(options: launchOptions)
             } else {
                 RootView()
@@ -27,6 +27,7 @@ struct LaunchOptions {
     }
 
     var showsKeyboardPreview = false
+    var showsSettingsPanel = false
     var appearance: Appearance = .native
     var showsMockCandidates = false
 
@@ -34,6 +35,7 @@ struct LaunchOptions {
         let arguments = ProcessInfo.processInfo.arguments
         var options = LaunchOptions()
         options.showsKeyboardPreview = arguments.contains("-previewKeyboard")
+        options.showsSettingsPanel = arguments.contains("-previewPanel")
         options.showsMockCandidates = arguments.contains("-mockCandidates")
         if let index = arguments.firstIndex(of: "-appearance"), index + 1 < arguments.count {
             switch arguments[index + 1] {

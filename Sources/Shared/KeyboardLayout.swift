@@ -256,7 +256,7 @@ enum KeyboardLayoutFactory {
                 KeySpec(action: .globe, label: .symbol("globe"), role: .special, allowsLongPress: true)
             )
         }
-        keys.append(KeySpec(action: .space, label: .none, role: .space))
+        keys.append(KeySpec(action: .space, label: .none, role: .space, allowsLongPress: !showsGlobeKey))
         keys.append(KeySpec(action: .newline, label: .text(returnKeyTitle), role: .returnKey))
         return KeyboardRow(kind: .bottom, keys: keys)
     }

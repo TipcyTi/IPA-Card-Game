@@ -208,7 +208,7 @@ struct RootView: View {
                             .font(.subheadline.weight(.medium))
                     }
                     .disabled(!model.usesCustomBackground)
-                    Text("打开任意输入框 → 长按 🌐 →「键盘设置」→「粘贴」。高斯模糊在同一个面板里调整。")
+                    Text("打开任意输入框 → 长按 🌐（无地球键时按住空格）→「键盘设置」→「粘贴」。高斯模糊在同一个面板里调整。")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
