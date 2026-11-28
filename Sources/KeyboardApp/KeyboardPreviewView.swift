@@ -58,11 +58,13 @@ final class KeyboardPreviewContainer: UIView, KeyboardViewDelegate {
     }
 
     func keyboardViewDidTapSpace(_ keyboardView: KeyboardView) {
-        keyboardView(keyboardView, insertText: " ")
+        text += " "
+        onTextChanged?(text)
     }
 
     func keyboardViewDidTapReturn(_ keyboardView: KeyboardView) {
-        keyboardView(keyboardView, insertText: "\n")
+        text += "\n"
+        onTextChanged?(text)
     }
 
     func keyboardViewDidTapGlobe(_ keyboardView: KeyboardView) {}
@@ -70,7 +72,8 @@ final class KeyboardPreviewContainer: UIView, KeyboardViewDelegate {
     func keyboardViewDidLongPressGlobe(_ keyboardView: KeyboardView) {}
 
     func keyboardView(_ keyboardView: KeyboardView, didSelectCandidate candidate: String) {
-        keyboardView(keyboardView, insertText: candidate + " ")
+        text += candidate + " "
+        onTextChanged?(text)
     }
 
     func keyboardViewNeedsCapitalization(_ keyboardView: KeyboardView) -> Bool {
