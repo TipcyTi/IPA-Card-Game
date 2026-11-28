@@ -95,6 +95,7 @@ struct RootView: View {
                     )
                 )
                 .labelsHidden()
+                .toggleStyle(SwitchToggleStyle(tint: Color(uiColor: .systemGray)))
             }
             .buttonStyle(.plain)
 
