@@ -33,9 +33,11 @@ final class KeyboardSettingsPanel: UIView {
     private let blurLabel = UILabel()
     private let blurSlider = UISlider()
     private let blurValueLabel = UILabel()
+    private let previewView = KeyboardBackgroundView()
     private let hintLabel = UILabel()
     private let topSeparator = UIView()
     private let middleSeparator = UIView()
+    private var currentThumbnail: UIImage?
 
     init(settings: KeyboardSettings, hasFullAccess: Bool, isShared: Bool) {
         self.settings = settings
@@ -85,7 +87,12 @@ final class KeyboardSettingsPanel: UIView {
         blurValueLabel.textAlignment = .right
         addSubview(blurValueLabel)
 
-        hintLabel.font = UIFont.systemFont(ofSize: 11.5, weight: .regular)
+        previewView.layer.cornerRadius = 8
+        previewView.layer.cornerCurve = .continuous
+        previewView.clipsToBounds = true
+        addSubview(previewView)
+
+        hintLabel.font = UIFont.systemFont(ofSize: 11, weight: .regular)
         hintLabel.numberOfLines = 0
         addSubview(hintLabel)
 
@@ -117,10 +124,12 @@ final class KeyboardSettingsPanel: UIView {
         pasteButton.tintColor = .systemBlue
         removeButton.tintColor = .systemBlue
         blurSlider.minimumTrackTintColor = .systemBlue
+        refreshPreview()
     }
 
     func update(settings: KeyboardSettings, thumbnail: UIImage?) {
         self.settings = settings
+        currentThumbnail = thumbnail
         blurSlider.value = Float(settings.blurRadius)
         blurValueLabel.text = "\(Int(settings.blurRadius.rounded()))"
         thumbnailView.image = thumbnail
@@ -132,6 +141,7 @@ final class KeyboardSettingsPanel: UIView {
         pasteButton.isEnabled = hasFullAccess
         pickButton.alpha = hasFullAccess ? 1 : 0.4
         pasteButton.alpha = hasFullAccess ? 1 : 0.4
+        refreshPreview()
         updateHint()
     }
 
@@ -174,7 +184,15 @@ final class KeyboardSettingsPanel: UIView {
         blurValueLabel.frame = CGRect(x: width - 52, y: 92, width: 36, height: 40)
         blurSlider.frame = CGRect(x: 96, y: 92, width: max(60, width - 96 - 62), height: 40)
 
-        hintLabel.frame = CGRect(x: 16, y: 136, width: width - 32, height: max(0, bounds.height - 142))
+        let previewTop: CGFloat = 136
+        let previewHeight = max(44, min(88, bounds.height - previewTop - 56))
+        previewView.frame = CGRect(x: 16, y: previewTop, width: max(0, width - 32), height: previewHeight)
+        hintLabel.frame = CGRect(
+            x: 16,
+            y: previewView.frame.maxY + 6,
+            width: max(0, width - 32),
+            height: max(0, bounds.height - previewView.frame.maxY - 12)
+        )
 
         topSeparator.frame = CGRect(x: 0, y: 40, width: width, height: 0.5)
         middleSeparator.frame = CGRect(x: 0, y: 88, width: width, height: 0.5)
@@ -211,16 +229,24 @@ final class KeyboardSettingsPanel: UIView {
         button.addTarget(self, action: action, for: .touchUpInside)
     }
 
+    private func refreshPreview() {
+        previewView.apply(
+            photo: settings.usesCustomBackground ? currentThumbnail : nil,
+            blurRadius: settings.usesCustomBackground ? settings.clampedBlurRadius : 0,
+            theme: KeyboardTheme.theme(for: traitCollection, customBackground: settings.usesCustomBackground)
+        )
+    }
+
     private func updateHint() {
         hintLabel.textColor = .secondaryLabel
         var lines: [String] = []
         if !hasFullAccess {
-            lines.append("未开启「允许完全访问」：可从 App 设置，或在系统设置中允许完全访问后在此选图。")
+            lines.append("未开启「完全访问」：暂不能选图或粘贴。")
         }
         if !isShared {
-            lines.append("App 与键盘未共享存储，请以键盘内的设置为准。")
+            lines.append("App 与键盘未共享，以键盘内设置为准。")
         }
-        lines.append("改动立即生效；长按 🌐 可再次打开（无地球键时按住空格）。")
+        lines.append("改动立即生效；长按 🌐 重新打开（无地球键时按住空格）。")
         hintLabel.text = lines.joined(separator: "\n")
     }
 }

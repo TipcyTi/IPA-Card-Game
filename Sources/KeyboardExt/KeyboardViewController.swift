@@ -17,6 +17,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     private var settingsPanel: KeyboardSettingsPanel?
     private var lastSpaceTimestamp = Date.distantPast
+    private var isKeyboardAttached = false
 
     @objc var enableInputClicksWhenVisible: Bool { true }
 
@@ -54,11 +55,11 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
         reloadSettings()
         loadLexiconIfNeeded()
-        refreshKeyboard()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        isKeyboardAttached = true
         reloadSettings()
         refreshKeyboard()
         loadLexiconIfNeeded()
@@ -66,10 +67,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        keyboardView.configure(
-            keyboardType: textDocumentProxy.keyboardType ?? .default,
-            isCompactHeight: traitCollection.verticalSizeClass == .compact
-        )
+        if isKeyboardAttached {
+            keyboardView.configure(
+                keyboardType: textDocumentProxy.keyboardType ?? .default,
+                isCompactHeight: traitCollection.verticalSizeClass == .compact
+            )
+        }
         updateKeyboardHeightIfNeeded()
         if let settingsPanel {
             settingsPanel.frame = keyboardView.frame
@@ -93,6 +96,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        isKeyboardAttached = true
         keyboardView.configure(
             keyboardType: textDocumentProxy.keyboardType ?? .default,
             isCompactHeight: traitCollection.verticalSizeClass == .compact
@@ -377,6 +381,7 @@ extension KeyboardViewController: KeyboardSettingsPanelDelegate {
         settings.blurRadius = radius
         store.save(settings)
         updateTheme()
+        panel.update(settings: settings, thumbnail: currentPhoto)
     }
 
     func settingsPanel(_ panel: KeyboardSettingsPanel, didRequestImageFrom source: KeyboardImageSource) {
