@@ -8,11 +8,21 @@ struct PreviewScene: View {
     @State private var text = "Mic"
 
     private var photo: UIImage? {
-        options.appearance == .image ? SampleImage.make() : nil
+        switch options.appearance {
+        case .image, .darkImage:
+            return SampleImage.make()
+        case .native, .dark:
+            return nil
+        }
     }
 
     private var scheme: ColorScheme {
-        options.appearance == .dark ? .dark : .light
+        switch options.appearance {
+        case .dark, .darkImage:
+            return .dark
+        case .native, .image:
+            return .light
+        }
     }
 
     private var mockCandidates: [String] {

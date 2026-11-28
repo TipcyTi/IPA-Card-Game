@@ -23,6 +23,7 @@ struct LaunchOptions {
         case native
         case dark
         case image
+        case darkImage
     }
 
     var showsKeyboardPreview = false
@@ -40,6 +41,8 @@ struct LaunchOptions {
                 options.appearance = .dark
             case "image":
                 options.appearance = .image
+            case "darkImage":
+                options.appearance = .darkImage
             default:
                 options.appearance = .native
             }
@@ -96,6 +99,17 @@ final class SettingsModel: ObservableObject {
         store.save(settings)
         backgroundImage = nil
         statusMessage = "已恢复原生外观。"
+    }
+
+    /// Works without App Groups: the keyboard reads the clipboard from its
+    /// in-keyboard settings panel.
+    func copyBackgroundToPasteboard() {
+        guard let image = backgroundImage else {
+            statusMessage = "请先选择一张照片。"
+            return
+        }
+        UIPasteboard.general.image = image
+        statusMessage = "已复制。打开键盘长按 🌐 →「键盘设置」→「粘贴」即可应用。"
     }
 
     func clearStatus() {

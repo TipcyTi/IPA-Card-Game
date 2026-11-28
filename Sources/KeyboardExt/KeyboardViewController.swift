@@ -108,7 +108,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         guard width > 0 else { return }
         let compactHeight = traitCollection.verticalSizeClass == .compact
         let contentHeight = keyboardView.contentHeight(forWidth: width, isCompactHeight: compactHeight)
-        let totalHeight = contentHeight + view.safeAreaInsets.bottom
+        let bottomInset = max(view.safeAreaInsets.bottom, view.window?.safeAreaInsets.bottom ?? 0)
+        let totalHeight = contentHeight + bottomInset
         guard abs(contentHeight - appliedContentHeight) > 0.5 || abs(totalHeight - appliedTotalHeight) > 0.5 else {
             return
         }

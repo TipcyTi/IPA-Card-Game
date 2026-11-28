@@ -155,55 +155,62 @@ struct RootView: View {
             SectionHeader("背景与模糊")
             shareStatusRow
 
-            if model.isShared {
-                HStack(spacing: 12) {
-                    PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
-                        Label(model.usesCustomBackground ? "更换照片" : "选择照片", systemImage: "photo.on.rectangle.angled")
+            HStack(spacing: 12) {
+                PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
+                    Label(model.usesCustomBackground ? "更换照片" : "选择照片", systemImage: "photo.on.rectangle.angled")
+                        .font(.subheadline.weight(.medium))
+                }
+                Spacer()
+                if model.usesCustomBackground {
+                    Button("恢复原生", role: .destructive) {
+                        model.removeBackgroundImage()
+                    }
+                    .font(.subheadline)
+                }
+            }
+
+            HStack(spacing: 10) {
+                Text("高斯模糊")
+                    .font(.subheadline)
+                    .frame(width: 68, alignment: .leading)
+                Slider(
+                    value: Binding(
+                        get: { model.settings.blurRadius },
+                        set: { model.setBlurRadius($0) }
+                    ),
+                    in: 0...40
+                )
+                Text("\(Int(model.settings.blurRadius.rounded()))")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, alignment: .trailing)
+            }
+
+            Toggle(
+                "按键震动",
+                isOn: Binding(
+                    get: { model.settings.hapticsEnabled },
+                    set: { model.setHapticsEnabled($0) }
+                )
+            )
+            .font(.subheadline)
+
+            if !model.isShared {
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("当前签名没有 App Group 共享。复制一张背景图，再在键盘里粘贴即可：")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        model.copyBackgroundToPasteboard()
+                    } label: {
+                        Label("复制背景到剪贴板", systemImage: "doc.on.clipboard")
                             .font(.subheadline.weight(.medium))
                     }
-                    Spacer()
-                    if model.usesCustomBackground {
-                        Button("恢复原生", role: .destructive) {
-                            model.removeBackgroundImage()
-                        }
-                        .font(.subheadline)
-                    }
-                }
-
-                HStack(spacing: 10) {
-                    Text("高斯模糊")
-                        .font(.subheadline)
-                        .frame(width: 68, alignment: .leading)
-                    Slider(
-                        value: Binding(
-                            get: { model.settings.blurRadius },
-                            set: { model.setBlurRadius($0) }
-                        ),
-                        in: 0...40
-                    )
                     .disabled(!model.usesCustomBackground)
-                    Text("\(Int(model.settings.blurRadius.rounded()))")
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, alignment: .trailing)
-                }
-
-                Toggle(
-                    "按键震动",
-                    isOn: Binding(
-                        get: { model.settings.hapticsEnabled },
-                        set: { model.setHapticsEnabled($0) }
-                    )
-                )
-                .font(.subheadline)
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("当前安装方式没有 App Group 共享（自签常见），App 与键盘只能各自保存设置。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("请直接在键盘上设置：长按 🌐 →「键盘设置」→ 选择照片 / 粘贴 / 调整模糊。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("打开任意输入框 → 长按 🌐 →「键盘设置」→「粘贴」。高斯模糊在同一个面板里调整。")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
             }
 

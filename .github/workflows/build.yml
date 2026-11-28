@@ -132,15 +132,25 @@ jobs:
           xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
 
           xcrun simctl ui "$DEVICE" appearance dark
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance dark
           sleep 3
           xcrun simctl io "$DEVICE" screenshot preview-dark.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance darkImage
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-image-dark.png
           xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
 
           xcrun simctl ui "$DEVICE" appearance light
           xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance image
           sleep 3
           xcrun simctl io "$DEVICE" screenshot preview-image.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native -mockCandidates
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-candidates.png
           xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
 
           xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard
@@ -157,6 +167,8 @@ jobs:
             preview-light.png
             preview-dark.png
             preview-image.png
+            preview-image-dark.png
+            preview-candidates.png
             settings.png
             sim-build.log
           if-no-files-found: ignore
