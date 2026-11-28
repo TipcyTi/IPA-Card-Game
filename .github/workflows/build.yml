@@ -1,0 +1,163 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build archive (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project IPAKeyboard.xcodeproj \
+            -scheme IPAKeyboard \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/IPAKeyboard.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build.log
+
+      - name: Package IPA
+        run: |
+          APP="build/IPAKeyboard.xcarchive/Products/Applications/IPAKeyboard.app"
+          test -f "$APP/IPAKeyboard"
+          file "$APP/IPAKeyboard"
+          lipo -info "$APP/IPAKeyboard"
+          echo "--- appex ---"
+          ls -la "$APP/PlugIns"
+          test -f "$APP/PlugIns/IPAKeyboardExt.appex/IPAKeyboardExt"
+          plutil -p "$APP/PlugIns/IPAKeyboardExt.appex/Info.plist"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry -X IPAKeyboard-1.0-unsigned.ipa Payload
+          ls -lh IPAKeyboard-1.0-unsigned.ipa
+          unzip -l IPAKeyboard-1.0-unsigned.ipa
+
+      - name: Verify unsigned
+        run: |
+          set -e
+          APP="build/IPAKeyboard.xcarchive/Products/Applications/IPAKeyboard.app"
+          for f in "$APP/_CodeSignature" "$APP/embedded.mobileprovision" "$APP/CodeResources" "$APP/SC_Info"; do
+            if [ -e "$f" ]; then
+              echo "unexpected signing material: $f"
+              exit 1
+            fi
+          done
+          if unzip -l IPAKeyboard-1.0-unsigned.ipa | grep -E '_CodeSignature|embedded\.mobileprovision|CodeResources|SC_Info'; then
+            echo "signing material found inside IPA"
+            exit 1
+          fi
+          echo "unsigned bundle OK"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPAKeyboard-1.0-unsigned-ipa
+          path: IPAKeyboard-1.0-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcrun simctl list runtimes || true
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project IPAKeyboard.xcodeproj \
+            -scheme IPAKeyboard \
+            -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tee sim-build.log
+
+      - name: Install and screenshot
+        run: |
+          set -e
+          DEVICE=$(xcrun simctl list devices available | grep -m1 'iPhone 16' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "simulator device: $DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP="build/sim/Build/Products/Debug-iphonesimulator/IPAKeyboard.app"
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl spawn "$DEVICE" pluginkit -m -p com.apple.keyboard-service || true
+          xcrun simctl ui "$DEVICE" appearance light
+
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-light.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
+          xcrun simctl ui "$DEVICE" appearance dark
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-dark.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
+          xcrun simctl ui "$DEVICE" appearance light
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance image
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot preview-image.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
+          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard
+          sleep 3
+          xcrun simctl io "$DEVICE" screenshot settings.png
+          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+
+      - name: Upload simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: |
+            preview-light.png
+            preview-dark.png
+            preview-image.png
+            settings.png
+            sim-build.log
+          if-no-files-found: ignore
+          retention-days: 30

@@ -1,0 +1,388 @@
+import UIKit
+
+protocol KeyboardViewDelegate: AnyObject {
+    func keyboardView(_ keyboardView: KeyboardView, insertText text: String)
+    func keyboardViewDeleteBackward(_ keyboardView: KeyboardView)
+    func keyboardViewDidTapSpace(_ keyboardView: KeyboardView)
+    func keyboardViewDidTapReturn(_ keyboardView: KeyboardView)
+    func keyboardViewDidTapGlobe(_ keyboardView: KeyboardView)
+    func keyboardViewDidLongPressGlobe(_ keyboardView: KeyboardView)
+    func keyboardView(_ keyboardView: KeyboardView, didSelectCandidate candidate: String)
+    func keyboardViewNeedsCapitalization(_ keyboardView: KeyboardView) -> Bool
+    func keyboardViewReturnKeyTitle(_ keyboardView: KeyboardView) -> String
+    func keyboardViewNeedsGlobeKey(_ keyboardView: KeyboardView) -> Bool
+}
+
+/// The whole keyboard: prediction bar, native key grid, shift/caps state,
+/// popups, delete repeat and custom theme support.
+final class KeyboardView: UIView, KeyboardKeyViewDelegate {
+    weak var delegate: KeyboardViewDelegate?
+
+    private(set) var keyboardType: UIKeyboardType = .default
+    private(set) var layer: KeyboardLayer = .letters
+    private(set) var theme: KeyboardTheme = .nativeLight()
+
+    var hapticsEnabled = false
+    var playsKeyClicks = true
+
+    private enum ManualShift {
+        case off
+        case oneShot
+        case capsLock
+    }
+
+    private var manualShift: ManualShift = .off
+    private var suppressAutoShift = false
+    private var autoShift = false
+    private var returnKeyTitle = "return"
+    private var showsGlobeKey = true
+    private var isCompactHeight = false
+
+    private var rows: [KeyboardRow] = []
+    private var keyViews: [KeyboardKeyView] = []
+
+    private let candidateBar = CandidateBarView()
+    private let keysContainer = UIView()
+    private let popup = KeyPopupView()
+    private let feedbackGenerator = UIImpactFeedbackGenerator(style: .light)
+
+    private var deleteTimer: Timer?
+    private var deleteTickCount = 0
+    private weak var pressedKeyView: KeyboardKeyView?
+
+    // MARK: - Lifecycle
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = false
+        backgroundColor = .clear
+        keysContainer.backgroundColor = .clear
+        addSubview(keysContainer)
+        addSubview(candidateBar)
+        candidateBar.clipsToBounds = true
+        addSubview(popup)
+
+        candidateBar.onSelect = { [weak self] candidate in
+            guard let self else { return }
+            self.delegate?.keyboardView(self, didSelectCandidate: candidate)
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    // MARK: - Public API
+
+    func configure(keyboardType: UIKeyboardType, isCompactHeight: Bool) {
+        var needsRebuild = false
+        if self.keyboardType != keyboardType {
+            self.keyboardType = keyboardType
+            layer = .letters
+            manualShift = .off
+            suppressAutoShift = false
+            needsRebuild = true
+        }
+        if self.isCompactHeight != isCompactHeight {
+            self.isCompactHeight = isCompactHeight
+            needsRebuild = true
+        }
+        if needsRebuild {
+            rebuildKeys()
+            setNeedsLayout()
+        }
+    }
+
+    func apply(theme: KeyboardTheme) {
+        self.theme = theme
+        candidateBar.apply(theme: theme, metrics: currentMetrics)
+        for view in keyViews {
+            view.update(metrics: currentMetrics, theme: theme)
+        }
+        setNeedsLayout()
+    }
+
+    /// Re-reads capitalization, return-key title and globe availability from the
+    /// document proxy, rebuilding the key grid only when something changed.
+    func refreshState() {
+        guard let delegate else { return }
+        let newAutoShift = delegate.keyboardViewNeedsCapitalization(self)
+        let newReturnTitle = delegate.keyboardViewReturnKeyTitle(self)
+        let newGlobe = delegate.keyboardViewNeedsGlobeKey(self)
+        guard newAutoShift != autoShift || newReturnTitle != returnKeyTitle || newGlobe != showsGlobeKey else {
+            return
+        }
+        autoShift = newAutoShift
+        returnKeyTitle = newReturnTitle
+        showsGlobeKey = newGlobe
+        rebuildKeys()
+        setNeedsLayout()
+    }
+
+    func setCandidates(_ items: [String]) {
+        candidateBar.apply(theme: theme, metrics: currentMetrics)
+        candidateBar.setCandidates(items)
+    }
+
+    func contentHeight(forWidth width: CGFloat, isCompactHeight: Bool) -> CGFloat {
+        KeyboardMetrics.metrics(
+            width: width,
+            compactHeight: isCompactHeight,
+            includesCandidateBar: includesCandidateBar
+        ).contentHeight
+    }
+
+    var currentContentHeight: CGFloat {
+        currentMetrics.contentHeight
+    }
+
+    // MARK: - Metrics
+
+    private var includesCandidateBar: Bool {
+        switch keyboardType {
+        case .numberPad, .asciiCapableNumberPad, .decimalPad, .phonePad:
+            return false
+        default:
+            return true
+        }
+    }
+
+    private var currentMetrics: KeyboardMetrics {
+        KeyboardMetrics.metrics(
+            width: max(bounds.width, 320),
+            compactHeight: isCompactHeight,
+            includesCandidateBar: includesCandidateBar
+        )
+    }
+
+    private var isShifted: Bool {
+        if manualShift != .off { return true }
+        return autoShift && !suppressAutoShift
+    }
+
+    private var isCapsLock: Bool { manualShift == .capsLock }
+
+    // MARK: - Key grid
+
+    private func rebuildKeys() {
+        let spec = KeyboardLayoutFactory.spec(
+            layer: layer,
+            isShifted: isShifted,
+            isCapsLock: isCapsLock,
+            returnKeyTitle: returnKeyTitle,
+            showsGlobeKey: showsGlobeKey,
+            keyboardType: keyboardType
+        )
+        rows = spec.rows
+
+        for view in keyViews {
+            view.removeFromSuperview()
+        }
+        keyViews.removeAll()
+
+        let metrics = currentMetrics
+        for row in spec.rows {
+            for key in row.keys {
+                let view = KeyboardKeyView()
+                view.delegate = self
+                view.configure(with: key, metrics: metrics, theme: theme)
+                view.isHidden = key.action == KeyAction.none
+                keysContainer.addSubview(view)
+                keyViews.append(view)
+            }
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let metrics = currentMetrics
+        let barHeight = metrics.includesCandidateBar ? metrics.barHeight : 0
+
+        candidateBar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: barHeight)
+        candidateBar.isHidden = barHeight == 0
+        keysContainer.frame = CGRect(x: 0, y: barHeight, width: bounds.width, height: max(0, bounds.height - barHeight))
+
+        guard !rows.isEmpty, bounds.width > 0 else { return }
+        let geometry = KeyboardGeometry(width: bounds.width, metrics: metrics)
+        let frames = geometry.frames(for: rows)
+        var index = 0
+        for rowFrames in frames {
+            for frame in rowFrames {
+                if index < keyViews.count {
+                    keyViews[index].frame = frame
+                    keyViews[index].update(metrics: metrics, theme: theme)
+                }
+                index += 1
+            }
+        }
+
+        candidateBar.apply(theme: theme, metrics: metrics)
+        if !popup.isHidden, let pressedKeyView {
+            positionPopup(for: pressedKeyView)
+        }
+    }
+
+    // MARK: - Actions
+
+    private func perform(_ spec: KeySpec) {
+        switch spec.action {
+        case .character(let text):
+            let wasShifted = manualShift != .off
+            if manualShift == .oneShot {
+                manualShift = .off
+            }
+            suppressAutoShift = false
+            if wasShifted {
+                rebuildKeys()
+            }
+            delegate?.keyboardView(self, insertText: text)
+        case .space:
+            delegate?.keyboardViewDidTapSpace(self)
+        case .newline:
+            delegate?.keyboardViewDidTapReturn(self)
+        case .delete:
+            delegate?.keyboardViewDeleteBackward(self)
+        case .shift:
+            toggleShift()
+        case .globe:
+            delegate?.keyboardViewDidTapGlobe(self)
+        case .showLetters:
+            setLayer(.letters)
+        case .showNumbers:
+            setLayer(.numbers)
+        case .showSymbols:
+            setLayer(.symbols)
+        case .none:
+            break
+        }
+    }
+
+    private func toggleShift() {
+        switch manualShift {
+        case .off:
+            if autoShift && !suppressAutoShift {
+                suppressAutoShift = true
+            } else {
+                manualShift = .oneShot
+            }
+        case .oneShot:
+            manualShift = .capsLock
+            suppressAutoShift = false
+        case .capsLock:
+            manualShift = .off
+            suppressAutoShift = true
+        }
+        rebuildKeys()
+        setNeedsLayout()
+    }
+
+    private func setLayer(_ newLayer: KeyboardLayer) {
+        layer = newLayer
+        manualShift = .off
+        suppressAutoShift = newLayer != .letters
+        rebuildKeys()
+        setNeedsLayout()
+    }
+
+    // MARK: - KeyboardKeyViewDelegate
+
+    func keyViewDidBegin(_ keyView: KeyboardKeyView) {
+        pressedKeyView = keyView
+        feedbackGenerator.prepare()
+        playFeedback()
+        guard let spec = keyView.keySpec else { return }
+        if case .delete = spec.action {
+            delegate?.keyboardViewDeleteBackward(self)
+            startDeleteTimer()
+            return
+        }
+        showPopup(for: keyView)
+    }
+
+    func keyViewDidEnd(_ keyView: KeyboardKeyView, cancelled: Bool) {
+        stopDeleteTimer()
+        popup.hide()
+        pressedKeyView = nil
+        guard !cancelled, !keyView.didLongPress, let spec = keyView.keySpec else { return }
+        if case .delete = spec.action { return }
+        perform(spec)
+    }
+
+    func keyViewDidLongPress(_ keyView: KeyboardKeyView) {
+        popup.hide()
+        guard let spec = keyView.keySpec else { return }
+        if case .globe = spec.action {
+            delegate?.keyboardViewDidLongPressGlobe(self)
+        }
+    }
+
+    // MARK: - Popup
+
+    private func showPopup(for keyView: KeyboardKeyView) {
+        guard let spec = keyView.keySpec else { return }
+        guard case .text(let text) = spec.label else { return }
+        switch spec.role {
+        case .letter, .character:
+            break
+        case .special, .space, .returnKey:
+            return
+        }
+        popup.present(text: text, theme: theme, metrics: currentMetrics)
+        positionPopup(for: keyView)
+        bringSubviewToFront(popup)
+    }
+
+    private func positionPopup(for keyView: KeyboardKeyView) {
+        let metrics = currentMetrics
+        let keyFrame = keysContainer.convert(keyView.frame, to: self)
+        var frame = CGRect(
+            x: 0,
+            y: 0,
+            width: metrics.popupWidth,
+            height: metrics.popupHeight
+        )
+        frame.origin.x = min(max(keyFrame.midX - frame.width / 2, 2), max(2, bounds.width - frame.width - 2))
+        frame.origin.y = max(1, keyFrame.minY - frame.height - 4)
+        popup.frame = frame
+    }
+
+    // MARK: - Delete repeat
+
+    private func startDeleteTimer() {
+        stopDeleteTimer()
+        deleteTickCount = 0
+        let timer = Timer(timeInterval: 0.42, repeats: false) { [weak self] _ in
+            self?.startRepeatingDelete()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        deleteTimer = timer
+    }
+
+    private func startRepeatingDelete() {
+        deleteTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.085, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.deleteTickCount += 1
+            self.delegate?.keyboardViewDeleteBackward(self)
+            if self.deleteTickCount % 6 == 0 {
+                self.playFeedback()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        deleteTimer = timer
+    }
+
+    private func stopDeleteTimer() {
+        deleteTimer?.invalidate()
+        deleteTimer = nil
+    }
+
+    private func playFeedback() {
+        if playsKeyClicks {
+            UIDevice.current.playInputClick()
+        }
+        if hapticsEnabled {
+            feedbackGenerator.impactOccurred()
+        }
+    }
+}
