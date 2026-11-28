@@ -55,10 +55,10 @@ struct LaunchOptions {
 
 final class SettingsModel: ObservableObject {
     private let store: KeyboardSettingsStore
+    private let feedback = UIImpactFeedbackGenerator(style: .rigid)
 
     @Published private(set) var settings: KeyboardSettings
     @Published private(set) var backgroundImage: UIImage?
-    @Published private(set) var statusMessage: String?
 
     init() {
         let resolvedStore = KeyboardSettingsStore()
@@ -82,17 +82,14 @@ final class SettingsModel: ObservableObject {
     }
 
     func setBackgroundImage(_ image: UIImage) {
-        guard let fileName = store.storeBackgroundImage(image) else {
-            statusMessage = "图片保存失败，请换一张重试。"
-            return
-        }
+        guard let fileName = store.storeBackgroundImage(image) else { return }
         settings.backgroundImageFileName = fileName
         if settings.blurRadius < 1 {
             settings.blurRadius = 18
         }
         store.save(settings)
         backgroundImage = store.loadBackgroundImage(for: settings)
-        statusMessage = isShared ? "已同步，键盘下次出现时生效。" : "已保存到本 App。"
+        feedback.impactOccurred()
     }
 
     func removeBackgroundImage() {
@@ -100,21 +97,14 @@ final class SettingsModel: ObservableObject {
         settings.backgroundImageFileName = nil
         store.save(settings)
         backgroundImage = nil
-        statusMessage = "已恢复原生外观。"
+        feedback.impactOccurred()
     }
 
     /// Works without App Groups: the keyboard reads the clipboard from its
     /// in-keyboard settings panel.
     func copyBackgroundToPasteboard() {
-        guard let image = backgroundImage else {
-            statusMessage = "请先选择一张照片。"
-            return
-        }
+        guard let image = backgroundImage else { return }
         UIPasteboard.general.image = image
-        statusMessage = "已复制。打开键盘长按 🌐 →「键盘设置」→「粘贴」即可应用。"
-    }
-
-    func clearStatus() {
-        statusMessage = nil
+        feedback.impactOccurred()
     }
 }

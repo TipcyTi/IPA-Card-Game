@@ -197,11 +197,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func presentPhotoPicker() {
-        guard hasFullAccess else {
-            settingsPanel?.showFullAccessHint()
-            return
-        }
-        guard presentedViewController == nil else { return }
+        guard hasFullAccess, presentedViewController == nil else { return }
         var configuration = PHPickerConfiguration()
         configuration.filter = .images
         configuration.selectionLimit = 1
@@ -211,22 +207,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func applyPastedImage() {
-        guard hasFullAccess else {
-            settingsPanel?.showFullAccessHint()
-            return
-        }
-        guard let image = UIPasteboard.general.image else {
-            settingsPanel?.showMessage("剪贴板中没有图片，请先在「照片」中拷贝一张。")
-            return
-        }
+        guard hasFullAccess, let image = UIPasteboard.general.image else { return }
         applyBackgroundImage(image)
     }
 
     private func applyBackgroundImage(_ image: UIImage) {
-        guard let fileName = store.storeBackgroundImage(image) else {
-            settingsPanel?.showMessage("图片保存失败，请换一张重试。")
-            return
-        }
+        guard let fileName = store.storeBackgroundImage(image) else { return }
         settings.backgroundImageFileName = fileName
         if settings.blurRadius < 1 {
             settings.blurRadius = 18
@@ -235,7 +221,6 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         currentPhoto = store.loadBackgroundImage(for: settings)
         updateTheme()
         settingsPanel?.update(settings: settings, thumbnail: currentPhoto)
-        settingsPanel?.showMessage("背景已更新。")
     }
 
     private func removeBackgroundImage() {
@@ -245,7 +230,6 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         currentPhoto = nil
         updateTheme()
         settingsPanel?.update(settings: settings, thumbnail: nil)
-        settingsPanel?.showMessage("已恢复原生外观。")
     }
 }
 

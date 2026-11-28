@@ -33,8 +33,6 @@ struct PreviewScene: View {
         VStack(spacing: 0) {
             header
             Spacer(minLength: 0)
-            bubble
-                .padding(.horizontal, 16)
             composer
                 .padding(.horizontal, 14)
                 .padding(.top, 8)
@@ -62,7 +60,7 @@ struct PreviewScene: View {
         HStack {
             Image(systemName: "chevron.left")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.tint)
+                .foregroundStyle(.primary)
             Spacer()
             VStack(spacing: 1) {
                 Text("信息")
@@ -80,20 +78,6 @@ struct PreviewScene: View {
         .padding(.top, 6)
         .padding(.bottom, 10)
         .background(.bar)
-    }
-
-    private var bubble: some View {
-        HStack {
-            Text("试着输入几个字母，候选栏会显示系统词典里的匹配项。")
-                .font(.system(size: 16))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(
-                    Color(uiColor: .secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                )
-            Spacer(minLength: 40)
-        }
     }
 
     private var composer: some View {
@@ -120,7 +104,7 @@ struct PreviewScene: View {
 
             Image(systemName: "arrow.up.circle.fill")
                 .font(.system(size: 28))
-                .foregroundStyle(.tint)
+                .foregroundStyle(.primary)
         }
     }
 }

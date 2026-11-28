@@ -12,8 +12,7 @@ protocol KeyboardSettingsPanelDelegate: AnyObject {
     func settingsPanel(_ panel: KeyboardSettingsPanel, didRequestImageFrom source: KeyboardImageSource)
 }
 
-/// In-keyboard settings so appearance can be configured even when the app and
-/// the extension cannot share an App Group container (unsigned / free signing).
+/// In-keyboard appearance panel. Monochrome, icon only, no instructional copy.
 final class KeyboardSettingsPanel: UIView {
     weak var delegate: KeyboardSettingsPanelDelegate?
 
@@ -21,23 +20,19 @@ final class KeyboardSettingsPanel: UIView {
     private let hasFullAccess: Bool
     private let isShared: Bool
     private var theme: KeyboardTheme = .nativeLight()
-    private var messageTimer: Timer?
+    private var currentThumbnail: UIImage?
 
     private let titleLabel = UILabel()
     private let doneButton = UIButton(type: .system)
     private let thumbnailView = UIImageView()
-    private let backgroundLabel = UILabel()
-    private let pickButton = UIButton(type: .system)
+    private let photoButton = UIButton(type: .system)
     private let pasteButton = UIButton(type: .system)
     private let removeButton = UIButton(type: .system)
-    private let blurLabel = UILabel()
     private let blurSlider = UISlider()
     private let blurValueLabel = UILabel()
     private let previewView = KeyboardBackgroundView()
-    private let hintLabel = UILabel()
     private let topSeparator = UIView()
     private let middleSeparator = UIView()
-    private var currentThumbnail: UIImage?
 
     init(settings: KeyboardSettings, hasFullAccess: Bool, isShared: Bool) {
         self.settings = settings
@@ -46,7 +41,7 @@ final class KeyboardSettingsPanel: UIView {
         super.init(frame: .zero)
         clipsToBounds = true
 
-        titleLabel.text = "键盘设置"
+        titleLabel.text = "设置"
         titleLabel.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
         addSubview(titleLabel)
 
@@ -59,23 +54,15 @@ final class KeyboardSettingsPanel: UIView {
         thumbnailView.clipsToBounds = true
         thumbnailView.layer.cornerRadius = 6
         thumbnailView.layer.cornerCurve = .continuous
-        thumbnailView.backgroundColor = UIColor(white: 0.5, alpha: 0.18)
+        thumbnailView.backgroundColor = UIColor(white: 0.5, alpha: 0.15)
         addSubview(thumbnailView)
 
-        backgroundLabel.text = "背景图片"
-        backgroundLabel.font = UIFont.systemFont(ofSize: 15, weight: .regular)
-        addSubview(backgroundLabel)
-
-        configureTextButton(pickButton, title: "选择照片", action: #selector(handlePick))
-        configureTextButton(pasteButton, title: "粘贴", action: #selector(handlePaste))
-        configureTextButton(removeButton, title: "移除", action: #selector(handleRemove))
-        addSubview(pickButton)
+        configureIconButton(photoButton, systemName: "photo", action: #selector(handlePick))
+        configureIconButton(pasteButton, systemName: "doc.on.doc", action: #selector(handlePaste))
+        configureIconButton(removeButton, systemName: "trash", action: #selector(handleRemove))
+        addSubview(photoButton)
         addSubview(pasteButton)
         addSubview(removeButton)
-
-        blurLabel.text = "高斯模糊"
-        blurLabel.font = UIFont.systemFont(ofSize: 15, weight: .regular)
-        addSubview(blurLabel)
 
         blurSlider.minimumValue = Float(KeyboardSettingsStore.minimumBlurRadius)
         blurSlider.maximumValue = Float(KeyboardSettingsStore.maximumBlurRadius)
@@ -83,7 +70,7 @@ final class KeyboardSettingsPanel: UIView {
         blurSlider.addTarget(self, action: #selector(handleBlurChange), for: .valueChanged)
         addSubview(blurSlider)
 
-        blurValueLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .regular)
+        blurValueLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
         blurValueLabel.textAlignment = .right
         addSubview(blurValueLabel)
 
@@ -92,10 +79,8 @@ final class KeyboardSettingsPanel: UIView {
         previewView.clipsToBounds = true
         addSubview(previewView)
 
-        hintLabel.font = UIFont.systemFont(ofSize: 11, weight: .regular)
-        hintLabel.numberOfLines = 0
-        addSubview(hintLabel)
-
+        topSeparator.isUserInteractionEnabled = false
+        middleSeparator.isUserInteractionEnabled = false
         addSubview(topSeparator)
         addSubview(middleSeparator)
 
@@ -113,17 +98,15 @@ final class KeyboardSettingsPanel: UIView {
         self.theme = theme
         backgroundColor = theme.panelBackgroundColor
         titleLabel.textColor = .label
-        backgroundLabel.textColor = .label
-        blurLabel.textColor = .label
+        doneButton.tintColor = .label
         blurValueLabel.textColor = .secondaryLabel
-        hintLabel.textColor = .secondaryLabel
+        photoButton.tintColor = .label
+        pasteButton.tintColor = .label
+        removeButton.tintColor = .label
+        blurSlider.minimumTrackTintColor = .label
+        blurSlider.maximumTrackTintColor = UIColor(white: 0.5, alpha: 0.3)
         topSeparator.backgroundColor = .separator
         middleSeparator.backgroundColor = .separator
-        doneButton.tintColor = .systemBlue
-        pickButton.tintColor = .systemBlue
-        pasteButton.tintColor = .systemBlue
-        removeButton.tintColor = .systemBlue
-        blurSlider.minimumTrackTintColor = .systemBlue
         refreshPreview()
     }
 
@@ -133,31 +116,19 @@ final class KeyboardSettingsPanel: UIView {
         blurSlider.value = Float(settings.blurRadius)
         blurValueLabel.text = "\(Int(settings.blurRadius.rounded()))"
         thumbnailView.image = thumbnail
-        blurSlider.isEnabled = settings.usesCustomBackground
-        blurSlider.alpha = settings.usesCustomBackground ? 1 : 0.4
-        removeButton.isEnabled = settings.usesCustomBackground
-        removeButton.alpha = settings.usesCustomBackground ? 1 : 0.4
-        pickButton.isEnabled = hasFullAccess
+
+        let hasPhoto = settings.usesCustomBackground
+        blurSlider.isEnabled = hasPhoto
+        removeButton.isEnabled = hasPhoto
+        photoButton.isEnabled = hasFullAccess
         pasteButton.isEnabled = hasFullAccess
-        pickButton.alpha = hasFullAccess ? 1 : 0.4
-        pasteButton.alpha = hasFullAccess ? 1 : 0.4
+
+        blurSlider.alpha = hasPhoto ? 1 : 0.25
+        removeButton.alpha = hasPhoto ? 1 : 0.25
+        photoButton.alpha = hasFullAccess ? 1 : 0.25
+        pasteButton.alpha = hasFullAccess ? 1 : 0.25
+
         refreshPreview()
-        updateHint()
-    }
-
-    func showMessage(_ message: String) {
-        messageTimer?.invalidate()
-        hintLabel.text = message
-        hintLabel.textColor = .systemOrange
-        let timer = Timer(timeInterval: 2.4, repeats: false) { [weak self] _ in
-            self?.updateHint()
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        messageTimer = timer
-    }
-
-    func showFullAccessHint() {
-        showMessage("请到 设置 › 通用 › 键盘 › 键盘 中开启「允许完全访问」后再从相册选择。")
     }
 
     // MARK: - Layout
@@ -166,32 +137,27 @@ final class KeyboardSettingsPanel: UIView {
         super.layoutSubviews()
         let width = bounds.width
 
-        titleLabel.frame = CGRect(x: 16, y: 8, width: 200, height: 28)
-        doneButton.frame = CGRect(x: width - 74, y: 4, width: 62, height: 36)
+        titleLabel.frame = CGRect(x: 16, y: 8, width: 160, height: 28)
+        doneButton.frame = CGRect(x: width - 76, y: 4, width: 64, height: 36)
 
         thumbnailView.frame = CGRect(x: 16, y: 44, width: 62, height: 40)
-        backgroundLabel.frame = CGRect(x: 88, y: 44, width: 110, height: 40)
 
-        var rightEdge = width - 12
-        for button in [removeButton, pasteButton, pickButton] {
-            let buttonWidth = button.intrinsicContentSize.width + 10
-            rightEdge -= buttonWidth
-            button.frame = CGRect(x: rightEdge, y: 44, width: buttonWidth, height: 40)
-            rightEdge -= 2
+        var rightEdge = width - 16
+        for button in [removeButton, pasteButton, photoButton] {
+            rightEdge -= 38
+            button.frame = CGRect(x: rightEdge, y: 44, width: 38, height: 40)
+            rightEdge -= 8
         }
 
-        blurLabel.frame = CGRect(x: 16, y: 92, width: 76, height: 40)
-        blurValueLabel.frame = CGRect(x: width - 52, y: 92, width: 36, height: 40)
-        blurSlider.frame = CGRect(x: 96, y: 92, width: max(60, width - 96 - 62), height: 40)
+        blurValueLabel.frame = CGRect(x: width - 56, y: 92, width: 40, height: 40)
+        blurSlider.frame = CGRect(x: 16, y: 92, width: max(60, width - 16 - 68 - 12), height: 40)
 
         let previewTop: CGFloat = 136
-        let previewHeight = max(44, min(88, bounds.height - previewTop - 56))
-        previewView.frame = CGRect(x: 16, y: previewTop, width: max(0, width - 32), height: previewHeight)
-        hintLabel.frame = CGRect(
+        previewView.frame = CGRect(
             x: 16,
-            y: previewView.frame.maxY + 6,
+            y: previewTop,
             width: max(0, width - 32),
-            height: max(0, bounds.height - previewView.frame.maxY - 12)
+            height: max(44, bounds.height - previewTop - 14)
         )
 
         topSeparator.frame = CGRect(x: 0, y: 40, width: width, height: 0.5)
@@ -223,9 +189,10 @@ final class KeyboardSettingsPanel: UIView {
 
     // MARK: - Helpers
 
-    private func configureTextButton(_ button: UIButton, title: String, action: Selector) {
-        button.setTitle(title, for: .normal)
-        button.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .regular)
+    private func configureIconButton(_ button: UIButton, systemName: String, action: Selector) {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)
+        button.setImage(UIImage(systemName: systemName, withConfiguration: configuration), for: .normal)
+        button.tintColor = .label
         button.addTarget(self, action: action, for: .touchUpInside)
     }
 
@@ -235,18 +202,5 @@ final class KeyboardSettingsPanel: UIView {
             blurRadius: settings.usesCustomBackground ? settings.clampedBlurRadius : 0,
             theme: KeyboardTheme.theme(for: traitCollection, customBackground: settings.usesCustomBackground)
         )
-    }
-
-    private func updateHint() {
-        hintLabel.textColor = .secondaryLabel
-        var lines: [String] = []
-        if !hasFullAccess {
-            lines.append("未开启「完全访问」：暂不能选图或粘贴。")
-        }
-        if !isShared {
-            lines.append("App 与键盘未共享，以键盘内设置为准。")
-        }
-        lines.append("改动立即生效；长按 🌐 重新打开（无地球键时按住空格）。")
-        hintLabel.text = lines.joined(separator: "\n")
     }
 }
