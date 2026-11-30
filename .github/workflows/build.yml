@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  ipa:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -25,15 +25,15 @@ jobs:
       - name: Generate project
         run: xcodegen generate
 
-      - name: Build archive (unsigned)
+      - name: Archive (unsigned)
         run: |
           set -o pipefail
           xcodebuild archive \
-            -project IPAKeyboard.xcodeproj \
-            -scheme IPAKeyboard \
+            -project YouyouCards.xcodeproj \
+            -scheme YouyouCards \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath build/IPAKeyboard.xcarchive \
+            -archivePath build/YouyouCards.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -41,42 +41,38 @@ jobs:
 
       - name: Package IPA
         run: |
-          APP="build/IPAKeyboard.xcarchive/Products/Applications/IPAKeyboard.app"
-          test -f "$APP/IPAKeyboard"
-          file "$APP/IPAKeyboard"
-          lipo -info "$APP/IPAKeyboard"
-          echo "--- appex ---"
-          ls -la "$APP/PlugIns"
-          test -f "$APP/PlugIns/IPAKeyboardExt.appex/IPAKeyboardExt"
-          test -f "$APP/PlugIns/IPAKeyboardPinyin.appex/IPAKeyboardPinyin"
-          plutil -p "$APP/PlugIns/IPAKeyboardExt.appex/Info.plist"
+          APP="build/YouyouCards.xcarchive/Products/Applications/YouyouCards.app"
+          test -f "$APP/YouyouCards"
+          file "$APP/YouyouCards"
+          lipo -info "$APP/YouyouCards"
+          plutil -p "$APP/Info.plist"
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qry -X IPAKeyboard-1.0-unsigned.ipa Payload
-          ls -lh IPAKeyboard-1.0-unsigned.ipa
-          unzip -l IPAKeyboard-1.0-unsigned.ipa
+          zip -qry -X YouyouCards-1.0-unsigned.ipa Payload
+          ls -lh YouyouCards-1.0-unsigned.ipa
+          unzip -l YouyouCards-1.0-unsigned.ipa
 
       - name: Verify unsigned
         run: |
           set -e
-          APP="build/IPAKeyboard.xcarchive/Products/Applications/IPAKeyboard.app"
+          APP="build/YouyouCards.xcarchive/Products/Applications/YouyouCards.app"
           for f in "$APP/_CodeSignature" "$APP/embedded.mobileprovision" "$APP/CodeResources" "$APP/SC_Info"; do
             if [ -e "$f" ]; then
               echo "unexpected signing material: $f"
               exit 1
             fi
           done
-          if unzip -l IPAKeyboard-1.0-unsigned.ipa | grep -E '_CodeSignature|embedded\.mobileprovision|CodeResources|SC_Info'; then
+          if unzip -l YouyouCards-1.0-unsigned.ipa | grep -E '_CodeSignature|embedded\.mobileprovision|CodeResources|SC_Info'; then
             echo "signing material found inside IPA"
             exit 1
           fi
           echo "unsigned bundle OK"
 
-      - name: Upload artifact
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: IPAKeyboard-1.0-unsigned-ipa
-          path: IPAKeyboard-1.0-unsigned.ipa
+          name: YouyouCards-1.0-unsigned-ipa
+          path: YouyouCards-1.0-unsigned.ipa
           if-no-files-found: error
           retention-days: 90
 
@@ -91,7 +87,7 @@ jobs:
 
   simulator:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -105,8 +101,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild \
-            -project IPAKeyboard.xcodeproj \
-            -scheme IPAKeyboard \
+            -project YouyouCards.xcodeproj \
+            -scheme YouyouCards \
             -configuration Debug \
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             -derivedDataPath build/sim \
@@ -115,80 +111,58 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build | tee sim-build.log
 
-      - name: Install and screenshot
+      - name: Boot and install
         run: |
           set -e
           DEVICE=$(xcrun simctl list devices available | grep -m1 'iPhone 16' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-          echo "simulator device: $DEVICE"
+          echo "device: $DEVICE"
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
-          APP="build/sim/Build/Products/Debug-iphonesimulator/IPAKeyboard.app"
-          xcrun simctl install "$DEVICE" "$APP"
-          xcrun simctl spawn "$DEVICE" pluginkit -m -p com.apple.keyboard-service || true
-          xcrun simctl ui "$DEVICE" appearance light
-
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-light.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
-
           xcrun simctl ui "$DEVICE" appearance dark
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance dark
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-dark.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+          APP="build/sim/Build/Products/Debug-iphonesimulator/YouyouCards.app"
+          xcrun simctl install "$DEVICE" "$APP"
+          echo "$DEVICE" > device.txt
 
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance darkImage
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-image-dark.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+      - name: Headless engine self test
+        run: |
+          set -e
+          DEVICE=$(cat device.txt)
+          xcrun simctl launch --console-pty "$DEVICE" com.tipcyti.youyoucards -selftest > selftest.log 2>&1 || true
+          cat selftest.log
+          grep -q 'SELFTEST' selftest.log
+          grep -q '"failureCount":0' selftest.log
 
-          xcrun simctl ui "$DEVICE" appearance light
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance image
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-image.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
+      - name: Capture screenshots
+        run: |
+          set -e
+          DEVICE=$(cat device.txt)
+          capture() {
+            MODE="$1"
+            NAME="$2"
+            xcrun simctl terminate "$DEVICE" com.tipcyti.youyoucards >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEVICE" com.tipcyti.youyoucards -demo "$MODE" >/dev/null
+            sleep 3
+            xcrun simctl io "$DEVICE" screenshot "$NAME"
+          }
+          capture home home.png
+          capture prep prep.png
+          capture battle battle.png
+          capture result result.png
+          capture settings settings.png
+          ls -lh *.png
 
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native -mockCandidates
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-candidates.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
-
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance image -mockCandidates
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-image-candidates.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
-
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewKeyboard -appearance native -chineseKeyboard
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-chinese.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
-
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard -previewPanel
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot preview-panel.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
-
-          xcrun simctl launch "$DEVICE" com.tipcyti.ipakeyboard
-          sleep 3
-          xcrun simctl io "$DEVICE" screenshot settings.png
-          xcrun simctl terminate "$DEVICE" com.tipcyti.ipakeyboard || true
-
-      - name: Upload simulator screenshots
+      - name: Upload simulator artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: simulator-screenshots
           path: |
-            preview-light.png
-            preview-dark.png
-            preview-image.png
-            preview-image-dark.png
-            preview-candidates.png
-            preview-image-candidates.png
-            preview-panel.png
-            preview-chinese.png
+            home.png
+            prep.png
+            battle.png
+            result.png
             settings.png
+            selftest.log
             sim-build.log
           if-no-files-found: ignore
           retention-days: 30
