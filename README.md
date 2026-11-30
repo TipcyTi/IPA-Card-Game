@@ -12,6 +12,10 @@
 | --- | --- |
 | ![备战](Design/preview-prep.png) | ![战斗](Design/preview-battle.png) |
 
+| 首页 | 结算 | AI 设置 |
+| --- | --- | --- |
+| ![首页](Design/preview-home.png) | ![结算](Design/preview-result.png) | ![设置](Design/preview-settings.png) |
+
 ## 玩法
 
 每回合在商店用金币买牌，把角色放到 3×2 的棋盘上，装备武器 / 道具 / 投掷物，然后点「开始」进入自动战斗。
