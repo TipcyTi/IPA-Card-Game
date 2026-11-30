@@ -75,6 +75,9 @@ extension Match {
             var state = players[index]
             state.gold += income(for: index)
             state.shop = GameEngine.makeShop(level: state.level, owned: ownedCharacterIDs(for: index), rng: &rng)
+            if round == 1 {
+                Match.ensureOpeningShop(shop: &state.shop, rng: &rng)
+            }
             players[index] = state
         }
         lastWinner = nil
@@ -107,6 +110,18 @@ extension Match {
             ids.append(card.defID)
         }
         return ids
+    }
+
+    private static func ensureOpeningShop(shop: inout [CardInstance?], rng: inout SeededGenerator) {
+        let present = shop.compactMap { $0 }.filter { $0.def.kind == .character }.count
+        var needed = max(0, 2 - present)
+        guard needed > 0 else { return }
+        for index in shop.indices where needed > 0 {
+            if shop[index]?.def.kind == .character { continue }
+            guard let definition = rng.pick(Catalog.characters) else { break }
+            shop[index] = CardInstance(defID: definition.id, quality: .green)
+            needed -= 1
+        }
     }
 
     mutating func levelUp(player index: Int) -> Bool {
@@ -158,7 +173,7 @@ extension Match {
     mutating func equip(cardID: UUID, slot: Int, player playerIndex: Int) -> Bool {
         guard let handIndex = players[playerIndex].hand.firstIndex(where: { $0.id == cardID }) else { return false }
         let card = players[playerIndex].hand[handIndex]
-        guard var unit = players[playerIndex].board[slot] else { return false }
+        guard (0..<6).contains(slot), var unit = players[playerIndex].board[slot] else { return false }
 
         switch card.def.kind {
         case .weapon:
@@ -197,7 +212,7 @@ extension Match {
     }
 
     mutating func sell(slot: Int, player playerIndex: Int) -> Bool {
-        guard let unit = players[playerIndex].board[slot] else { return false }
+        guard (0..<6).contains(slot), let unit = players[playerIndex].board[slot] else { return false }
         players[playerIndex].board[slot] = nil
 
         var refund = unit.quality.cost
@@ -242,11 +257,11 @@ extension Match {
             players[playerIndex].hand.append(copy)
             mergeCards(player: playerIndex)
         case .atk:
-            guard let slot = slot, var unit = players[playerIndex].board[slot] else { return false }
+            guard let slot = slot, (0..<6).contains(slot), var unit = players[playerIndex].board[slot] else { return false }
             unit.atk += 2
             players[playerIndex].board[slot] = unit
         case .hp:
-            guard let slot = slot, var unit = players[playerIndex].board[slot] else { return false }
+            guard let slot = slot, (0..<6).contains(slot), var unit = players[playerIndex].board[slot] else { return false }
             unit.hp += 6
             players[playerIndex].board[slot] = unit
         }

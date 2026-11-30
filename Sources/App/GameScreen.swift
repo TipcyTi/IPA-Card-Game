@@ -452,6 +452,8 @@ struct GameScreen: View {
 
     private func battleBody(battle: BattleDisplay, cardWidth: CGFloat) -> some View {
         VStack(spacing: 0) {
+            Spacer(minLength: 0)
+
             TeamBoard(
                 tiles: battleTiles(battle: battle, side: 1),
                 side: 1,
@@ -462,7 +464,6 @@ struct GameScreen: View {
                 popup: battle.popup,
                 onTap: nil
             )
-            .padding(.top, 6)
 
             centerRule
 
@@ -478,19 +479,6 @@ struct GameScreen: View {
             )
 
             Spacer(minLength: 0)
-
-            HStack(spacing: 10) {
-                if let winner = battle.outcome.winner {
-                    Image(systemName: winner == 0 ? "checkmark" : "xmark")
-                        .font(.system(size: 13, weight: .light))
-                        .foregroundStyle(Ink.dim)
-                } else {
-                    Image(systemName: "minus")
-                        .font(.system(size: 13, weight: .light))
-                        .foregroundStyle(Ink.dim)
-                }
-            }
-            .frame(height: 70)
         }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -531,7 +519,7 @@ struct ResultOverlay: View {
 
     var body: some View {
         ZStack {
-            Ink.deep.opacity(0.96).ignoresSafeArea()
+            Ink.deep.opacity(0.975).ignoresSafeArea()
             VStack(spacing: 30) {
                 Image(systemName: won ? "checkmark" : "xmark")
                     .font(.system(size: 58, weight: .ultraLight))
