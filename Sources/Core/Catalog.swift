@@ -49,7 +49,7 @@ enum Catalog {
 
     static let items: [CardDef] = [
         CardDef(id: "i.vest", name: "高级防弹衣", kind: .item, armor: 3),
-        CardDef(id: "i.helmet", name: "防弹头盔", kind: .item, armor: 2, hp: 5),
+        CardDef(id: "i.helmet", name: "防弹头盔", kind: .item, hp: 5, armor: 2),
         CardDef(id: "i.backpack", name: "战术背包", kind: .item, hp: 8),
         CardDef(id: "i.mag", name: "快速弹匣", kind: .item, atk: 1, trait: .rapid),
         CardDef(id: "i.medkit", name: "医疗包", kind: .item, hp: 12),
